@@ -26,6 +26,7 @@
 #   - outputs/tables/tbl_archived_misclassification.csv
 #   - outputs/tables/tbl_item_class_monthly_archived.csv
 #   - outputs/tables/tbl_archived_bounds_by_molecule.csv
+#   - outputs/tables/tbl_archived_classified_share.csv
 #   - outputs/tables/tbl_rituximab_mabthera_exit.csv
 ################################################################################
 
@@ -198,6 +199,24 @@ monthly_tv <- rx_tv %>%
   arrange(molecule, period)
 
 write_csv(monthly_tv, here("outputs", "tables", "tbl_item_class_monthly_archived.csv"))
+
+# Share of each year's post-listing volume that the archive classifies. The
+# agreement figures above are computed on this classified volume only, so this
+# table is their denominator.
+classified_share <- monthly_tv %>%
+  mutate(year = year(period)) %>%
+  group_by(molecule, year) %>%
+  summarise(total_rx = sum(total_rx),
+            classified_rx = sum(reference_only + biosimilar_only + mixed),
+            uncertain_rx = sum(uncertain),
+            not_archived_rx = sum(not_archived),
+            .groups = "drop") %>%
+  mutate(share_classified = classified_rx / total_rx,
+         share_uncertain = uncertain_rx / total_rx,
+         share_not_archived = not_archived_rx / total_rx)
+
+write_csv(classified_share, here("outputs", "tables", "tbl_archived_classified_share.csv"))
+classified_share %>% mutate(across(starts_with("share"), ~ round(.x, 3))) %>% print(n = Inf)
 
 by_molecule <- monthly_tv %>%
   group_by(molecule) %>%
